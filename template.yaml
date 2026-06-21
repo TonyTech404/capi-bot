@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Capi - AI-powered GitHub PR bot for Slack
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        CONVERSATIONS_TABLE: !Ref ConversationsTable
+
+Resources:
+
+  # ── DynamoDB ────────────────────────────────────────────────────────────────
+  ConversationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: capi-bot-conversations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: threadTs
+          AttributeType: S
+        - AttributeName: channelId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: threadTs
+          KeyType: HASH
+        - AttributeName: channelId
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ── Lambda: GitHub Webhook ───────────────────────────────────────────────────
+  GithubWebhookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: capi-bot-github-webhook
+      CodeUri: dist/
+      Handler: handlers/github-webhook.handler
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: "capi-bot/*"
+        - DynamoDBWritePolicy:
+            TableName: !Ref ConversationsTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /github
+            Method: POST
+
+  # ── Lambda: Slack Events ─────────────────────────────────────────────────────
+  SlackEventsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: capi-bot-slack-events
+      CodeUri: dist/
+      Handler: handlers/slack-events.handler
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: "capi-bot/*"
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConversationsTable
+      Events:
+        Api:
+          Type: Api
+          Properties:
+            Path: /slack
+            Method: POST
+
+Outputs:
+  GithubWebhookUrl:
+    Description: "Paste this as the GitHub webhook URL"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/github"
+
+  SlackEventsUrl:
+    Description: "Paste this as the Slack Event Subscriptions Request URL"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/slack"

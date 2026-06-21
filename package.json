@@ -1,0 +1,23 @@
+{
+  "name": "capi-bot",
+  "version": "1.0.0",
+  "description": "Capi - AI-powered GitHub PR bot for Slack",
+  "scripts": {
+    "build": "tsc",
+    "deploy": "npm run build && sam deploy --guided",
+    "deploy:quick": "npm run build && sam deploy",
+    "local": "sam local start-api"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/client-ssm": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@slack/web-api": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  }
+}
